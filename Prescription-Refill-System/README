@@ -1,0 +1,389 @@
+# Healthcare Prescription Lifecycle Management System
+
+A decentralized smart contract system built on the Stacks blockchain for managing medical prescriptions, renewal workflows, and pharmacy fulfillment with HIPAA-compliant audit trails and role-based access control.
+
+##  Table of Contents
+- [Overview](#overview)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Getting Started](#getting-started)
+- [Contract Functions](#contract-functions)
+- [Security Features](#security-features)
+- [Usage Examples](#usage-examples)
+- [Error Codes](#error-codes)
+
+##  Overview
+This smart contract automates the entire prescription lifecycle on the blockchain, from initial issuance by physicians to renewal requests by patients and fulfillment by pharmacies. It provides transparent, immutable records while maintaining strict access controls.
+
+### Key Benefits
+
+- **Transparency**: All prescription activities are recorded on-chain
+- **Security**: Role-based access control for physicians, pharmacies, and patients
+- **Automation**: Support for automatic prescription renewals
+- **Compliance**: Immutable audit trails for regulatory compliance
+- **Efficiency**: Streamlined workflow from prescription to fulfillment
+
+##  Features
+### Core Capabilities
+
+-  **Prescription Issuance**: Certified physicians can create prescriptions with customizable parameters
+-  **Renewal Management**: Patients can request refills with physician approval workflow
+-  **Pharmacy Fulfillment**: Licensed pharmacies can process approved renewals
+-  **Automatic Renewals**: Optional auto-approval for chronic medication management
+-  **Lifecycle Management**: Complete prescription status tracking from active to depleted
+-  **Access Control**: Granular permissions for different healthcare stakeholders
+
+### Security Features
+-  Role-based authorization (Physicians, Pharmacies, Patients)
+-  Input validation on all public functions
+-  Status-based workflow enforcement
+-  Expiration date validation
+-  Refill count tracking and enforcement
+
+##  Architecture
+### Data Structures
+
+#### 1. Medical Prescriptions
+```clarity
+{
+  prescription-identifier: uint,
+  patient-address: principal,
+  prescribing-physician: principal,
+  medication-description: string-ascii,
+  dosage-instructions: string-ascii,
+  prescribed-quantity: uint,
+  maximum-refills-authorized: uint,
+  current-refills-available: uint,
+  prescription-issued-at-block: uint,
+  prescription-expires-at-block: uint,
+  automatic-renewal-enabled: bool,
+  current-prescription-status: string
+}
+```
+
+#### 2. Renewal Requests
+```clarity
+{
+  renewal-request-identifier: uint,
+  associated-prescription-id: uint,
+  requesting-patient: principal,
+  fulfilling-pharmacy: optional principal,
+  request-submitted-at-block: uint,
+  request-approved-at-block: optional uint,
+  request-fulfilled-at-block: optional uint,
+  current-renewal-status: string
+}
+```
+
+#### 3. Authorization Maps
+- **Certified Physicians**: Tracks authorized doctors and their specialties
+- **Licensed Pharmacies**: Manages pharmacy credentials and licenses
+- **Patient Registry**: Links patients to their active prescriptions
+
+### Workflow States
+
+```
+Prescription Status Flow:
+active → depleted
+active → cancelled
+active → expired
+
+Renewal Request Flow:
+pending → approved → fulfilled
+pending → cancelled
+```
+
+##  Getting Started
+### Prerequisites
+
+- [Clarinet](https://github.com/hirosystems/clarinet) - Clarity smart contract development tool
+- [Node.js](https://nodejs.org/) (v14 or higher)
+- [Stacks Wallet](https://www.hiro.so/wallet) for deployment
+
+### Installation
+
+1. **Clone the repository**
+```bash
+git clone https://github.com/yourusername/healthcare-prescription-chain.git
+cd healthcare-prescription-chain
+```
+
+2. **Install Clarinet**
+```bash
+# macOS
+brew install clarinet
+
+# Linux/WSL
+wget -nv https://github.com/hirosystems/clarinet/releases/download/v1.7.0/clarinet-linux-x64.tar.gz -O clarinet.tar.gz
+tar -xf clarinet.tar.gz
+chmod +x ./clarinet
+```
+
+3. **Check the contract**
+```bash
+clarinet check
+```
+
+4. **Run tests**
+```bash
+clarinet test
+```
+
+### Deployment
+
+```bash
+# Deploy to testnet
+clarinet deploy --testnet
+
+# Deploy to mainnet
+clarinet deploy --mainnet
+```
+
+##  Contract Functions
+### Administrative Functions
+
+#### Register Certified Physician
+```clarity
+(register-certified-physician 
+  (physician-address principal) 
+  (medical-specialty (string-ascii 50))
+)
+```
+Registers a new physician with authorization to issue prescriptions.
+
+#### Register Licensed Pharmacy
+```clarity
+(register-licensed-pharmacy 
+  (pharmacy-address principal) 
+  (pharmacy-license-identifier (string-ascii 50))
+)
+```
+Registers a pharmacy authorized to fulfill prescriptions.
+
+#### Revoke Credentials
+```clarity
+(revoke-physician-certification (physician-address principal))
+(revoke-pharmacy-license (pharmacy-address principal))
+```
+Revokes authorization for physicians or pharmacies.
+
+### Core Prescription Functions
+
+#### Create New Prescription
+```clarity
+(create-new-prescription
+  (patient-address principal)
+  (medication-description (string-ascii 100))
+  (dosage-instructions (string-ascii 50))
+  (prescribed-quantity uint)
+  (maximum-refills-authorized uint)
+  (validity-duration-in-blocks uint)
+  (enable-automatic-renewal bool)
+)
+```
+Creates a new prescription (physician only).
+
+**Parameters:**
+- `patient-address`: The patient's wallet address
+- `medication-description`: Name of the medication
+- `dosage-instructions`: How to take the medication
+- `prescribed-quantity`: Number of units prescribed
+- `maximum-refills-authorized`: Total refills allowed
+- `validity-duration-in-blocks`: How long prescription is valid
+- `enable-automatic-renewal`: Enable auto-refill feature
+
+**Returns:** `(ok prescription-id)` or error
+
+#### Submit Renewal Request
+```clarity
+(submit-renewal-request (prescription-identifier uint))
+```
+Patient requests a prescription refill.
+
+#### Approve Pending Renewal
+```clarity
+(approve-pending-renewal (renewal-request-identifier uint))
+```
+Physician approves a refill request.
+
+#### Process Pharmacy Fulfillment
+```clarity
+(process-pharmacy-fulfillment (renewal-request-identifier uint))
+```
+Pharmacy fulfills an approved renewal and decrements refill count.
+
+#### Trigger Automatic Renewal
+```clarity
+(trigger-automatic-renewal (prescription-identifier uint))
+```
+Automatically approves renewal for prescriptions with auto-renewal enabled.
+
+### Lifecycle Management
+
+#### Terminate Prescription
+```clarity
+(terminate-prescription (prescription-identifier uint))
+```
+Cancels a prescription (patient or physician can call).
+
+#### Update Automatic Renewal Setting
+```clarity
+(update-automatic-renewal-setting 
+  (prescription-identifier uint) 
+  (enable-auto-renewal bool)
+)
+```
+Enable or disable automatic renewals.
+
+### Query Functions
+
+#### Fetch Prescription Details
+```clarity
+(fetch-prescription-details (prescription-identifier uint))
+```
+Returns complete prescription information.
+
+#### Verify Authorization
+```clarity
+(verify-physician-authorization (physician-address principal))
+(verify-pharmacy-authorization (pharmacy-address principal))
+```
+Checks if an address is authorized.
+
+#### Check Renewable Status
+```clarity
+(check-prescription-renewable-status (prescription-identifier uint))
+```
+Returns whether a prescription can be renewed.
+
+#### Calculate Remaining Validity
+```clarity
+(calculate-remaining-validity-blocks (prescription-identifier uint))
+```
+Returns blocks until prescription expires.
+
+##  Security Features
+
+### Input Validation
+
+All public functions validate inputs before processing:
+
+-  String inputs must not be empty
+-  Quantity values must be greater than zero
+-  Addresses cannot be the contract administrator
+-  Dates must meet minimum validity requirements
+
+### Access Control Matrix
+
+| Function | Patient | Physician | Pharmacy | Admin |
+|----------|---------|-----------|----------|-------|
+| Create Prescription | ❌ | ✅ | ❌ | ❌ |
+| Submit Renewal | ✅ | ❌ | ❌ | ❌ |
+| Approve Renewal | ❌ | ✅ | ❌ | ❌ |
+| Fulfill Prescription | ❌ | ❌ | ✅ | ❌ |
+| Register Credentials | ❌ | ❌ | ❌ | ✅ |
+| Terminate Prescription | ✅ | ✅ | ❌ | ❌ |
+
+### Workflow Enforcement
+
+- Status transitions are validated
+- Expired prescriptions cannot be renewed
+- Depleted prescriptions block further refills
+- Double-fulfillment prevention
+
+##  Usage Examples
+
+### Example 1: Complete Prescription Workflow
+
+```clarity
+;; 1. Admin registers a physician
+(contract-call? .healthcare-prescription-chain 
+  register-certified-physician 
+  'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
+  "Cardiology"
+)
+
+;; 2. Physician creates prescription
+(contract-call? .healthcare-prescription-chain 
+  create-new-prescription
+  'ST2CY5V39NHDPWSXMW9QDT3HC3GD6Q6XX4CFRK9AG  ;; patient
+  "Lisinopril 10mg"
+  "Take once daily"
+  u30
+  u3
+  u52560  ;; ~365 days
+  true
+)
+;; Returns: (ok u0) - prescription ID 0
+
+;; 3. Patient requests refill
+(contract-call? .healthcare-prescription-chain 
+  submit-renewal-request 
+  u0
+)
+;; Returns: (ok u0) - renewal request ID 0
+
+;; 4. Physician approves renewal
+(contract-call? .healthcare-prescription-chain 
+  approve-pending-renewal 
+  u0
+)
+
+;; 5. Pharmacy fulfills prescription
+(contract-call? .healthcare-prescription-chain 
+  process-pharmacy-fulfillment 
+  u0
+)
+```
+
+### Example 2: Query Prescription Status
+
+```clarity
+;; Check if prescription can be renewed
+(contract-call? .healthcare-prescription-chain 
+  check-prescription-renewable-status 
+  u0
+)
+;; Returns: (ok true)
+
+;; Get remaining validity
+(contract-call? .healthcare-prescription-chain 
+  calculate-remaining-validity-blocks 
+  u0
+)
+;; Returns: (ok u52400)
+
+;; Fetch full prescription details
+(contract-call? .healthcare-prescription-chain 
+  fetch-prescription-details 
+  u0
+)
+```
+
+### Example 3: Automatic Renewal
+
+```clarity
+;; For prescriptions with auto-renewal enabled
+(contract-call? .healthcare-prescription-chain 
+  trigger-automatic-renewal 
+  u0
+)
+;; Automatically creates approved renewal request
+```
+
+##  Error Codes
+
+| Code | Error | Description |
+|------|-------|-------------|
+| u100 | ERR-UNAUTHORIZED-ACCESS | Caller lacks required permissions |
+| u101 | ERR-RESOURCE-NOT-FOUND | Prescription/renewal not found |
+| u102 | ERR-FORBIDDEN-OPERATION | Operation not allowed for this user |
+| u103 | ERR-DUPLICATE-ENTRY | Resource already exists |
+| u104 | ERR-PRESCRIPTION-EXPIRED | Prescription has expired |
+| u105 | ERR-INVALID-REFILL-COUNT | Refill count below minimum |
+| u106 | ERR-RENEWAL-NOT-ALLOWED | Auto-renewal not enabled |
+| u107 | ERR-ALREADY-PROCESSED | Request already processed |
+| u108 | ERR-INVALID-STATUS-TRANSITION | Invalid workflow state change |
+| u109 | ERR-INSUFFICIENT-REFILLS | No refills remaining |
+| u110 | ERR-INVALID-EXPIRY-DATE | Expiry date too short |
+| u111 | ERR-INVALID-INPUT | Input validation failed |
